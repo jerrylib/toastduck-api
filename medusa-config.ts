@@ -1,3 +1,4 @@
+import https from "node:https"
 import { loadEnv, defineConfig } from '@medusajs/framework/utils'
 
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
@@ -57,7 +58,19 @@ module.exports = defineConfig({
               region: "auto",
               access_key_id: process.env.R2_ACCESS_KEY,
               secret_access_key: process.env.R2_SECRET_KEY,
-              s3ForcePathStyle: true
+              additional_client_config: {
+                // R2 needs path-style addressing (v3 SDK option name; the old
+                // `s3ForcePathStyle` is ignored by @aws-sdk/client-s3 v3)
+                forcePathStyle: true,
+                // Fail fast instead of hanging on a stale/dead connection
+                maxAttempts: 3,
+                requestHandler: {
+                  connectionTimeout: 5000,
+                  requestTimeout: 30000,
+                  // no connection reuse: avoids sending uploads down a dead keep-alive socket
+                  httpsAgent: new https.Agent({ keepAlive: false }),
+                },
+              },
             }
           },
         ],
